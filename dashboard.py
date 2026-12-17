@@ -51,7 +51,14 @@ function render(d){
     <span class="badge">BLOCKED STAGE ${t.stage_caught}/5 (${t.steps_early} EARLY)</span></div>
     ${t.trace_steps.map(s=>`<div class="step"><strong>[${s.agent}]</strong> (${s.channel}): ${s.signal}</div>`).join('')}</div>`).join('');
 }
-async function loadInit(){const r=await fetch('/api/results');render(await r.json());}
+async function loadInit(){
+  render({
+    planted_ato_rings:12,
+    token_savings_pct:0,
+    baseline:{attacks_caught_before_takeover:0,avg_steps_early:0,false_positives:0,total_tokens_used:0},
+    meko_swarm:{attacks_caught_before_takeover:0,avg_steps_early:0,false_positives:0,total_tokens_used:0,total_loss_prevented_usd:0,meko_live_mcp_operations:0,decision_traces:[]}
+  });
+}
 async function runSim(){const b=document.getElementById('runBtn');b.disabled=true;b.textContent='Running Swarm...';const r=await fetch('/api/run',{method:'POST'});render(await r.json());b.disabled=false;b.textContent='Launch 2,000-Event Attack Simulation';}
 async function searchMeko(){
   const q=document.getElementById('qIn').value;
