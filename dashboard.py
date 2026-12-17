@@ -53,7 +53,20 @@ function render(d){
 }
 async function loadInit(){const r=await fetch('/api/results');render(await r.json());}
 async function runSim(){const b=document.getElementById('runBtn');b.disabled=true;b.textContent='Running Swarm...';const r=await fetch('/api/run',{method:'POST'});render(await r.json());b.disabled=false;b.textContent='Launch 2,000-Event Attack Simulation';}
-async function searchMeko(){const q=document.getElementById('qIn').value;document.getElementById('qOut').textContent='Searching Meko...';const r=await fetch('/api/search?q='+encodeURIComponent(q));document.getElementById('qOut').textContent=JSON.stringify(await r.json(),null,2);}
+async function searchMeko(){
+  const q=document.getElementById('qIn').value;
+  const out=document.getElementById('qOut');
+  out.textContent='Querying Meko Context Engine...';
+  const r=await fetch('/api/search?q='+encodeURIComponent(q));
+  const raw=await r.json();
+  try{
+    const parsed=JSON.parse(raw.content[0].text);
+    const mems=(parsed.results&&parsed.results.memory)||[];
+    const saved=parsed.tokens_saved||0;
+    out.innerHTML=`<div style="color:#38bdf8;font-weight:700;margin-bottom:8px;">Meko Recall Complete &bull; ${mems.length} Verified Memories Retrieved &bull; ${saved.toLocaleString()} Tokens Saved</div>`+
+      mems.map(m=>`<div style="border-left:3px solid #10b981;padding:6px 10px;margin-bottom:8px;background:#0f172a;border-radius:4px;"><strong>[Relevance: ${Number(m.score||0).toFixed(2)}]</strong> ${m.memory}</div>`).join('');
+  }catch(e){out.textContent=JSON.stringify(raw,null,2);}
+}
 loadInit();
 </script></body></html>"""
 

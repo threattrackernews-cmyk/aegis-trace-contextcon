@@ -9,7 +9,7 @@
     "false_positives": 0,
     "avg_steps_early": 0.0,
     "total_tokens_used": 111000,
-    "latency_ms": 0.62
+    "latency_ms": 2.96
   },
   "meko_swarm": {
     "mode": "AegisTrace + Meko Collective Memory Swarm",
@@ -20,7 +20,7 @@
     "total_loss_prevented_usd": 58200.0,
     "total_tokens_used": 9900,
     "meko_live_mcp_operations": 22,
-    "latency_ms": 15859.64,
+    "latency_ms": 16791.43,
     "decision_traces": [
       {
         "ring_id": "ATO-RING-01",
