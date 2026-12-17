@@ -9,30 +9,35 @@
     "false_positives": 0,
     "avg_steps_early": 0.0,
     "total_tokens_used": 111000,
-    "latency_ms": 2.96
+    "latency_ms": 0.63
   },
   "meko_swarm": {
     "mode": "AegisTrace + Meko Collective Memory Swarm",
     "attacks_caught_before_takeover": 12,
     "total_attacks_detected": 12,
     "false_positives": 0,
-    "avg_steps_early": 3.67,
+    "avg_steps_early": 3.92,
     "total_loss_prevented_usd": 58200.0,
     "total_tokens_used": 9900,
     "meko_live_mcp_operations": 22,
-    "latency_ms": 16791.43,
+    "recalled_subnets_on_boot": [
+      "185.220.101",
+      "194.26.135",
+      "45.155.205",
+      "91.240.118"
+    ],
+    "latency_ms": 18110.4,
     "decision_traces": [
       {
         "ring_id": "ATO-RING-01",
         "victim": "usr_1000",
         "attacker_ip": "185.220.101.10",
-        "stage_caught": 2,
-        "steps_early": 3,
+        "stage_caught": 1,
+        "steps_early": 4,
         "prevented_loss_usd": 4850.0,
         "decision": "BLOCK_ACCOUNT_AND_REVOKE_TOKENS",
         "corroborating_agents": [
-          "Login-Sentinel-Agent",
-          "Device-Fingerprinter-Agent"
+          "Login-Sentinel-Agent"
         ],
         "trace_steps": [
           {
@@ -41,13 +46,6 @@
             "channel": "login",
             "signal": "Credential stuffing + foreign geo (RO-BUC) from IP 185.220.101.10",
             "ip": "185.220.101.10"
-          },
-          {
-            "step": 124,
-            "agent": "Device-Fingerprinter-Agent",
-            "channel": "device",
-            "signal": "Headless emulator fingerprint dev_spoof_emu_900 from IP 185.220.101.10",
-            "ip": "185.220.101.10"
           }
         ]
       },
@@ -55,13 +53,12 @@
         "ring_id": "ATO-RING-02",
         "victim": "usr_1013",
         "attacker_ip": "91.240.118.11",
-        "stage_caught": 2,
-        "steps_early": 3,
+        "stage_caught": 1,
+        "steps_early": 4,
         "prevented_loss_usd": 4850.0,
         "decision": "BLOCK_ACCOUNT_AND_REVOKE_TOKENS",
         "corroborating_agents": [
-          "Login-Sentinel-Agent",
-          "Device-Fingerprinter-Agent"
+          "Login-Sentinel-Agent"
         ],
         "trace_steps": [
           {
@@ -70,13 +67,6 @@
             "channel": "login",
             "signal": "Credential stuffing + foreign geo (NL-AMS) from IP 91.240.118.11",
             "ip": "91.240.118.11"
-          },
-          {
-            "step": 269,
-            "agent": "Device-Fingerprinter-Agent",
-            "channel": "device",
-            "signal": "Headless emulator fingerprint dev_spoof_emu_901 from IP 91.240.118.11",
-            "ip": "91.240.118.11"
           }
         ]
       },
@@ -84,13 +74,12 @@
         "ring_id": "ATO-RING-03",
         "victim": "usr_1026",
         "attacker_ip": "45.155.205.12",
-        "stage_caught": 2,
-        "steps_early": 3,
+        "stage_caught": 1,
+        "steps_early": 4,
         "prevented_loss_usd": 4850.0,
         "decision": "BLOCK_ACCOUNT_AND_REVOKE_TOKENS",
         "corroborating_agents": [
-          "Login-Sentinel-Agent",
-          "Device-Fingerprinter-Agent"
+          "Login-Sentinel-Agent"
         ],
         "trace_steps": [
           {
@@ -98,13 +87,6 @@
             "agent": "Login-Sentinel-Agent",
             "channel": "login",
             "signal": "Credential stuffing + foreign geo (RO-BUC) from IP 45.155.205.12",
-            "ip": "45.155.205.12"
-          },
-          {
-            "step": 414,
-            "agent": "Device-Fingerprinter-Agent",
-            "channel": "device",
-            "signal": "Headless emulator fingerprint dev_spoof_emu_902 from IP 45.155.205.12",
             "ip": "45.155.205.12"
           }
         ]

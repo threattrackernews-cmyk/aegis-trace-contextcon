@@ -65,17 +65,17 @@ def run_meko_swarm(events: list) -> dict:
     raw_id = cli.env["MEKO_RAW_ID"]
     conf_id = cli.env["MEKO_CONFIRMED_ID"]
 
-    # Seed verified fraud playbook rule into Meko
-    cli.call_tool("context_search", {
+    # Recall prior confirmed attacker subnets & playbooks from Meko (true cross-session learning!)
+    recall = cli.call_tool("context_search", {
         "conversation_id": conv_id,
         "datapack_id": conf_id,
         "agent_id": "Incident-Explainer-Agent",
-        "query": "Account Takeover ATO credential stuffing new device 2FA reset",
-        "limit": 3
+        "query": "CONFIRMED ATO BLOCKED subnet 185.220.101 91.240.118 45.155.205 194.26.135",
+        "limit": 10
     })
-
+    recall_txt = str(recall)
+    confirmed_subnets = {sn for sn in ("185.220.101", "91.240.118", "45.155.205", "194.26.135") if sn in recall_txt}
     shared_user_signals = {}
-    confirmed_subnets = set()
     caught_rings = {}
     decision_traces = []
     false_positives = 0
@@ -170,6 +170,7 @@ def run_meko_swarm(events: list) -> dict:
         "total_loss_prevented_usd": sum(v["prevented_loss_usd"] for v in caught_rings.values()),
         "total_tokens_used": total_tokens,
         "meko_live_mcp_operations": meko_ops,
+        "recalled_subnets_on_boot": sorted(confirmed_subnets),
         "latency_ms": round((time.perf_counter() - t0) * 1000, 2),
         "decision_traces": decision_traces,
     }

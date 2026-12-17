@@ -94,7 +94,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
             self.wfile.write(json.dumps(res.get("result", res)).encode("utf-8"))
     def do_POST(self):
-        if self.path == "/api/run":
+        if self.path == "/api/ingest":
+            length = int(self.headers.get("Content-Length", 0))
+            ev = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            cli = MekoMCPClient(); cli.initialize()
+            res = cli.call_tool("memory_add", {
+                "conversation_id": cli.env["MEKO_CONV_ID"],
+                "datapack_id": cli.env["MEKO_RAW_ID"],
+                "agent_id": f"{ev.get('channel','live').title()}-Agent",
+                "text": f"[LIVE INGEST] User={ev.get('user_id','unknown')} IP={ev.get('ip','0.0.0.0')} | {ev.get('detail','')}"
+            })
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+            self.wfile.write(json.dumps({"status": "ingested_to_meko", "meko_result": res.get("result", res)}).encode("utf-8"))
+        elif self.path == "/api/run":
             rep = run_full_comparison()
             self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
             self.wfile.write(json.dumps(rep).encode("utf-8"))
