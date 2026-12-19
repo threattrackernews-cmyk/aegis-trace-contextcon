@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-import json, urllib.parse
-from http.server import HTTPServer, BaseHTTPRequestHandler
+import json
+import urllib.parse
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from agent_swarm import run_full_comparison, OUT_P
 from meko_client import MekoMCPClient
 
@@ -19,11 +20,13 @@ button{background:var(--em);color:#042f2e;border:none;padding:10px 16px;border-r
 .trace{background:#0b1120;border:1px solid #1e293b;border-left:4px solid var(--em);border-radius:8px;padding:12px;margin-bottom:10px;}
 .step{font-size:13px;color:#cbd5e1;margin:4px 0;padding-left:10px;border-left:2px solid #334155;}
 input{width:70%;padding:10px;border-radius:8px;border:1px solid var(--bd);background:#0b1120;color:var(--tx);}
+.err{display:none;background:#450a0a;border:1px solid var(--rd);color:#fecaca;padding:12px 14px;border-radius:8px;margin-bottom:16px;font-size:13px;}
 </style></head><body><div class="wrap">
 <div class="top"><div><span class="badge">CONTEXTCON // MEKO + YUGABYTEDB COLLECTIVE MEMORY</span>
 <h1 style="margin:8px 0 4px;font-size:24px;">AegisTrace &mdash; Multi-Agent Account Takeover Defense</h1>
 <div class="sub">4 Autonomous Security Agents sharing governed Meko datapacks (Raw Signals vs. Confirmed Attack Patterns)</div></div>
 <button id="runBtn" onclick="runSim()">&#9889; Launch 2,000-Event Attack Simulation</button></div>
+<div id="errBox" class="err"></div>
 <div class="grid" id="kpis"></div>
 <div class="card" style="margin-bottom:20px;"><h2 style="margin:0 0 8px;font-size:18px;">Baseline vs. Meko Collective Memory Swarm</h2>
 <table><thead><tr><th>Metric</th><th>Baseline (Siloed)</th><th>AegisTrace + Meko</th><th>Impact</th></tr></thead><tbody id="cmp"></tbody></table></div>
@@ -33,6 +36,8 @@ input{width:70%;padding:10px;border-radius:8px;border:1px solid var(--bd);backgr
 <pre id="qOut" style="background:#0b1120;padding:12px;border-radius:8px;margin-top:10px;font-size:12px;color:#a7f3d0;white-space:pre-wrap;">Click Search Meko Memory to query live YugabyteDB/Meko context.</pre></div>
 <div class="card"><h2 style="margin:0 0 8px;font-size:18px;">2-Minute Decision Trace Walkthrough</h2><div id="traces"></div></div>
 </div><script>
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function showErr(msg){const el=document.getElementById('errBox');el.textContent=msg||'';el.style.display=msg?'block':'none';}
 function render(d){
   const b=d.baseline,m=d.meko_swarm;
   document.getElementById('kpis').innerHTML=`
@@ -47,9 +52,9 @@ function render(d){
     <tr><td>Total Tokens Consumed</td><td>${b.total_tokens_used.toLocaleString()}</td><td style="color:var(--em);font-weight:700">${m.total_tokens_used.toLocaleString()}</td><td>${d.token_savings_pct}% Savings</td></tr>`;
   document.getElementById('traces').innerHTML=(m.decision_traces||[]).map(t=>`
     <div class="trace"><div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-    <strong style="color:var(--em)">${t.ring_id} &bull; Victim: ${t.victim} &bull; Attacker: ${t.attacker_ip}</strong>
+    <strong style="color:var(--em)">${esc(t.ring_id)} &bull; Victim: ${esc(t.victim)} &bull; Attacker: ${esc(t.attacker_ip)}</strong>
     <span class="badge">BLOCKED STAGE ${t.stage_caught}/5 (${t.steps_early} EARLY)</span></div>
-    ${t.trace_steps.map(s=>`<div class="step"><strong>[${s.agent}]</strong> (${s.channel}): ${s.signal}</div>`).join('')}</div>`).join('');
+    ${t.trace_steps.map(s=>`<div class="step"><strong>[${esc(s.agent)}]</strong> (${esc(s.channel)}): ${esc(s.signal)}</div>`).join('')}</div>`).join('');
 }
 async function loadInit(){
   render({
@@ -59,57 +64,139 @@ async function loadInit(){
     meko_swarm:{attacks_caught_before_takeover:0,avg_steps_early:0,false_positives:0,total_tokens_used:0,total_loss_prevented_usd:0,meko_live_mcp_operations:0,decision_traces:[]}
   });
 }
-async function runSim(){const b=document.getElementById('runBtn');b.disabled=true;b.textContent='Running Swarm...';const r=await fetch('/api/run',{method:'POST'});render(await r.json());b.disabled=false;b.textContent='Launch 2,000-Event Attack Simulation';}
+async function runSim(){
+  const b=document.getElementById('runBtn');
+  showErr('');
+  b.disabled=true;
+  b.textContent='Running Swarm...';
+  try{
+    const r=await fetch('/api/run',{method:'POST'});
+    const data=await r.json();
+    if(!r.ok||data.error){showErr('Simulation error: '+(data.error||('HTTP '+r.status)));return;}
+    render(data);
+  }catch(e){
+    showErr('Simulation failed: '+(e.message||String(e)));
+  }finally{
+    b.disabled=false;
+    b.textContent='Launch 2,000-Event Attack Simulation';
+  }
+}
 async function searchMeko(){
   const q=document.getElementById('qIn').value;
   const out=document.getElementById('qOut');
   out.textContent='Querying Meko Context Engine...';
-  const r=await fetch('/api/search?q='+encodeURIComponent(q));
-  const raw=await r.json();
   try{
+    const r=await fetch('/api/search?q='+encodeURIComponent(q));
+    const raw=await r.json();
+    if(!r.ok||raw.error){out.textContent='Search error: '+(raw.error||('HTTP '+r.status));return;}
     const parsed=JSON.parse(raw.content[0].text);
     const mems=(parsed.results&&parsed.results.memory)||[];
     const saved=parsed.tokens_saved||0;
     out.innerHTML=`<div style="color:#38bdf8;font-weight:700;margin-bottom:8px;">Meko Recall Complete &bull; ${mems.length} Verified Memories Retrieved &bull; ${saved.toLocaleString()} Tokens Saved</div>`+
-      mems.map(m=>`<div style="border-left:3px solid #10b981;padding:6px 10px;margin-bottom:8px;background:#0f172a;border-radius:4px;"><strong>[Relevance: ${Number(m.score||0).toFixed(2)}]</strong> ${m.memory}</div>`).join('');
-  }catch(e){out.textContent=JSON.stringify(raw,null,2);}
+      mems.map(m=>`<div style="border-left:3px solid #10b981;padding:6px 10px;margin-bottom:8px;background:#0f172a;border-radius:4px;"><strong>[Relevance: ${Number(m.score||0).toFixed(2)}]</strong> ${esc(m.memory)}</div>`).join('');
+  }catch(e){
+    out.textContent='Query error: '+(e.message||String(e));
+  }
 }
 loadInit();
 </script></body></html>"""
 
+
 class Handler(BaseHTTPRequestHandler):
-    def log_message(self, *a): pass
+    def log_message(self, *a):
+        pass
+
+    def _send_json(self, status: int, payload: dict):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
-        if self.path == "/":
-            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers()
-            self.wfile.write(HTML.encode("utf-8"))
-        elif self.path == "/api/results":
-            if not OUT_P.exists(): run_full_comparison()
-            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
-            self.wfile.write(OUT_P.read_bytes())
-        elif self.path.startswith("/api/search?q="):
-            q = urllib.parse.unquote(self.path.split("q=", 1)[1])
-            cli = MekoMCPClient(); cli.initialize()
-            res = cli.call_tool("context_search", {"conversation_id": cli.env["MEKO_CONV_ID"], "datapack_id": cli.env["MEKO_CONFIRMED_ID"], "agent_id": "Judge-Explorer", "query": q, "limit": 5})
-            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
-            self.wfile.write(json.dumps(res.get("result", res)).encode("utf-8"))
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        if path == "/":
+            body = HTML.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+        elif path == "/api/results":
+            try:
+                if not OUT_P.exists():
+                    run_full_comparison()
+                body = OUT_P.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+        elif path == "/api/search":
+            qs = urllib.parse.parse_qs(parsed.query)
+            q = (qs.get("q") or [""])[0].strip()
+            if not q:
+                self._send_json(400, {"error": "Missing required query parameter 'q'."})
+                return
+            try:
+                cli = MekoMCPClient()
+                cli.initialize()
+                conv_id, _, conf_id = cli.ensure_workspace()
+                res = cli.call_tool("context_search", {
+                    "conversation_id": conv_id,
+                    "datapack_id": conf_id,
+                    "agent_id": "Judge-Explorer",
+                    "query": q,
+                    "limit": 5,
+                })
+                self._send_json(200, res.get("result", res))
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+        else:
+            self._send_json(404, {"error": f"Route not found: {path}"})
+
     def do_POST(self):
-        if self.path == "/api/ingest":
-            length = int(self.headers.get("Content-Length", 0))
-            ev = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-            cli = MekoMCPClient(); cli.initialize()
-            res = cli.call_tool("memory_add", {
-                "conversation_id": cli.env["MEKO_CONV_ID"],
-                "datapack_id": cli.env["MEKO_RAW_ID"],
-                "agent_id": f"{ev.get('channel','live').title()}-Agent",
-                "text": f"[LIVE INGEST] User={ev.get('user_id','unknown')} IP={ev.get('ip','0.0.0.0')} | {ev.get('detail','')}"
-            })
-            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
-            self.wfile.write(json.dumps({"status": "ingested_to_meko", "meko_result": res.get("result", res)}).encode("utf-8"))
-        elif self.path == "/api/run":
-            rep = run_full_comparison()
-            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
-            self.wfile.write(json.dumps(rep).encode("utf-8"))
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/api/ingest":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+                ev = json.loads(raw_body or "{}")
+                if not isinstance(ev, dict):
+                    self._send_json(400, {"error": "Request body must be a JSON object."})
+                    return
+            except Exception as e:
+                self._send_json(400, {"error": f"Invalid JSON body: {e}"})
+                return
+            try:
+                cli = MekoMCPClient()
+                cli.initialize()
+                conv_id, raw_id, _ = cli.ensure_workspace()
+                res = cli.call_tool("memory_add", {
+                    "conversation_id": conv_id,
+                    "datapack_id": raw_id,
+                    "agent_id": f"{ev.get('channel', 'live').title()}-Agent",
+                    "text": f"[LIVE INGEST] User={ev.get('user_id', 'unknown')} IP={ev.get('ip', '0.0.0.0')} | {ev.get('detail', '')}"
+                })
+                self._send_json(200, {"status": "ingested_to_meko", "meko_result": res.get("result", res)})
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+        elif path == "/api/run":
+            try:
+                rep = run_full_comparison()
+                self._send_json(200, rep)
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+        else:
+            self._send_json(404, {"error": f"Route not found: {path}"})
+
 
 if __name__ == "__main__":
-    HTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()

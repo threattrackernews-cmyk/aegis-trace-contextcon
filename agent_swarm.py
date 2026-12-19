@@ -3,7 +3,7 @@ import json, time
 from pathlib import Path
 from meko_client import MekoMCPClient
 
-BASE = Path.home() / "aegis-trace-contextcon"
+BASE = Path(__file__).resolve().parent
 DATA_P = BASE / "data/events_2000.json"
 OUT_P = BASE / "data/benchmark_results.json"
 
@@ -61,9 +61,7 @@ def run_meko_swarm(events: list) -> dict:
     t0 = time.perf_counter()
     cli = MekoMCPClient()
     cli.initialize()
-    conv_id = cli.env["MEKO_CONV_ID"]
-    raw_id = cli.env["MEKO_RAW_ID"]
-    conf_id = cli.env["MEKO_CONFIRMED_ID"]
+    conv_id, raw_id, conf_id = cli.ensure_workspace()
 
     # Recall prior confirmed attacker subnets & playbooks from Meko (true cross-session learning!)
     recall = cli.call_tool("context_search", {
@@ -176,6 +174,9 @@ def run_meko_swarm(events: list) -> dict:
     }
 
 def run_full_comparison() -> dict:
+    if not DATA_P.exists():
+        from dataset_generator import generate_dataset
+        generate_dataset()
     data = json.loads(DATA_P.read_text(encoding="utf-8"))
     events = data["events"]
     base = run_baseline_siloed(events)
@@ -188,6 +189,7 @@ def run_full_comparison() -> dict:
         "baseline": base,
         "meko_swarm": meko,
     }
+    OUT_P.parent.mkdir(parents=True, exist_ok=True)
     OUT_P.write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
 

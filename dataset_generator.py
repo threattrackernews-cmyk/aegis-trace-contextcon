@@ -72,7 +72,8 @@ def generate_dataset(seed: int = 2026) -> dict:
 
     events.sort(key=lambda x: x["step"])
     out = {"total_events": len(events), "planted_rings": planted_rings, "events": events}
-    out_p = Path.home() / "aegis-trace-contextcon/data/events_2000.json"
+    out_p = Path(__file__).resolve().parent / "data/events_2000.json"
+    out_p.parent.mkdir(parents=True, exist_ok=True)
     out_p.write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(f"GENERATED {len(events)} MULTI-CHANNEL EVENTS ({len(planted_rings)} PLANTED ATO RINGS) -> {out_p}")
     return out
