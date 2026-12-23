@@ -5,3 +5,4 @@ __pycache__/
 
 tts_jobs.json
 *.wav
+demo_voiceover.txt
